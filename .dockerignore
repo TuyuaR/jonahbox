@@ -1,0 +1,15 @@
+.git
+.gitignore
+target
+tts
+doodle_renders
+certs
+jb_cache
+voices
+*.log
+**/*.log
+Dockerfile
+docker-compose.yml
+.dockerignore
+.env
+.env.example

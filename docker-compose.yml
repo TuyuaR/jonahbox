@@ -1,0 +1,21 @@
+services:
+  jonahbox:
+    build: .
+    image: ${JONAHBOX_IMAGE:-jonahbox:latest}
+    container_name: jonahbox
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${HTTP_PORT:-8080}:${HTTP_PORT:-8080}"
+      - "${HTTPS_PORT:-4343}:${HTTPS_PORT:-4343}"
+      - "${BLOBCAST_PORT:-38203}:${BLOBCAST_PORT:-38203}"
+    environment:
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - ${TLS_CERT_FILE:-./certs/cert.pem}:/app/certs/cert.pem:ro
+      - ${TLS_KEY_FILE:-./certs/key.pem}:/app/certs/key.pem:ro
+      - ${CACHE_DIR:-./jb_cache}:/app/jb_cache
+      - ${DOODLES_DIR:-./doodle_renders}:/app/doodle_renders
+      - ${TTS_DIR:-./tts}:/app/tts
+      - ${VOICES_DIR:-./voices}:/app/voices
