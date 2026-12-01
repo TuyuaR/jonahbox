@@ -78,7 +78,7 @@ Docker settings live in `.env`. Copy `.env.example` to `.env` and edit that file
 
 The certificate files named in `.env` must already exist. A missing file makes Compose create a directory at that path, and the container then exits with `TLS Config failed`.
 
-GitHub Actions workflow `.github/workflows/docker-publish.yml` can publish `linux/amd64` images as `<Docker Hub user>/jonahbox:latest` or `<Docker Hub user>/jonahbox:unstable`. Run it manually from the Actions tab after `DOCKER_USERNAME` and `DOCKER_TOKEN` are set on the repository.
+GitHub Actions workflow `.github/workflows/docker-publish.yml` publishes a `linux/amd64` image to the repository owner's GitHub Container Registry: `ghcr.io/<owner>/jonahbox:latest` or `ghcr.io/<owner>/jonahbox:unstable`. Run it manually from the Actions tab. No extra registry secrets are required.
 
 #### Deploy on another server
 
@@ -120,7 +120,7 @@ GitHub Actions workflow `.github/workflows/docker-publish.yml` can publish `linu
    docker compose up -d --build
    ```
 
-   To run a published image instead of building on the server, set `JONAHBOX_IMAGE` in `.env` to `<Docker Hub user>/jonahbox:latest`, then:
+   To run a published image instead of building on the server, set `JONAHBOX_IMAGE` in `.env` to `ghcr.io/<owner>/jonahbox:latest`, then:
 
    ```shell
    docker compose pull

@@ -114,7 +114,7 @@ sudo ufw status
 docker compose up -d --build
 ```
 
-Либо уже опубликованный образ `linux/amd64`. В `.env` задайте `JONAHBOX_IMAGE=<пользователь Docker Hub>/jonahbox:latest`, затем:
+Либо уже опубликованный образ `linux/amd64`. В `.env` задайте `JONAHBOX_IMAGE=ghcr.io/<владелец>/jonahbox:latest`, затем:
 
 ```shell
 docker compose pull
