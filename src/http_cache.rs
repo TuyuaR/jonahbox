@@ -148,8 +148,8 @@ impl HttpCache {
                 })
                 .with_status_code(StatusCode::INTERNAL_SERVER_ERROR)?;
         } else {
-            uri_parts.authority = Some(Authority::from_static("jackbox.tv"));
-            headers.insert(HOST, HeaderValue::from_static("jackbox.tv"));
+            uri_parts.authority = Some(Authority::from_static("jackbox.ru"));
+            headers.insert(HOST, HeaderValue::from_static("jackbox.ru"));
         }
         uri_parts.scheme = Some(Scheme::HTTPS);
         uri = uri::Uri::from_parts(uri_parts)

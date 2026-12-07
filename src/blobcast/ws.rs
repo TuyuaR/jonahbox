@@ -324,7 +324,7 @@ pub async fn connect_socket(
             moderation_enabled: false,
             password_required: false,
             twitch_locked: false,
-            locale: Cow::Borrowed("en"),
+            locale: Cow::Borrowed("ru"),
             keepalive: false,
         },
         exit: Notify::new(),

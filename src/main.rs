@@ -416,7 +416,7 @@ async fn main() -> eyre::Result<()> {
         .await
         .wrap_err_with(|| format!("TLS Config failed: {:?}", config.tls))?;
 
-    let fragment_regex = RegexBuilder::new("blobcast.jackboxgames.com|ecast.jackboxgames.com|bundles.jackbox.tv|uuid.jackbox.tv|jackbox.tv|cdn.jackboxgames.com|s3.amazonaws.com")
+    let fragment_regex = RegexBuilder::new("blobcast.jackboxgames.com|ecast.jackboxgames.com|bundles.jackbox.tv|uuid.jackbox.tv|jackbox.tv|jackbox.ru|cdn.jackboxgames.com|s3.amazonaws.com")
         .build()
         .wrap_err("fragment_regex failed to build")?;
     let content_to_compress = RegexBuilder::new("text/html|text/css|text/xml|text/javascript|application/javascript|application/x-javascript|application/json").build().wrap_err("content_to_compress regex failed to build")?;
