@@ -420,6 +420,11 @@ async fn main() -> eyre::Result<()> {
         .build()
         .wrap_err("fragment_regex failed to build")?;
     let content_to_compress = RegexBuilder::new("text/html|text/css|text/xml|text/javascript|application/javascript|application/x-javascript|application/json").build().wrap_err("content_to_compress regex failed to build")?;
+    let host_lock = RegexBuilder::new(
+        r#"window\.location\.href\s*=\s*["']https://jackbox\.ru/?["']\s*;?"#,
+    )
+    .build()
+    .wrap_err("host_lock failed to build")?;
 
     let (tx, rx) = tokio::sync::watch::channel(());
     let state = State {
@@ -431,6 +436,7 @@ async fn main() -> eyre::Result<()> {
             regexes: Arc::new(http_cache::Regexes {
                 content_to_compress,
                 jackbox_urls: fragment_regex,
+                host_lock,
             }),
         },
         config: Arc::new(config),

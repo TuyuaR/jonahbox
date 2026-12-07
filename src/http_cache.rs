@@ -31,6 +31,8 @@ pub struct HttpCache {
 pub struct Regexes {
     pub content_to_compress: Regex,
     pub jackbox_urls: Regex,
+    /// Drops the jackbox.ru controller's redirect back to itself.
+    pub host_lock: Regex,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -345,29 +347,21 @@ impl HttpCache {
                     })
                     .with_status_code(StatusCode::INTERNAL_SERVER_ERROR)?;
 
-                let mut text = None;
                 let response: Cow<'_, [u8]> = if resp
                     .headers()?
                     .get(CONTENT_TYPE)
-                    .map(|c| {
-                        c == "text/html"
-                            || c == "text/javascript"
-                            || c == "application.json"
-                            || c == "text/css"
-                    })
-                    .unwrap_or_default()
+                    .and_then(|c| c.to_str().ok())
+                    .is_some_and(|c| self.regexes.content_to_compress.is_match(c))
                 {
-                    let text = text.get_or_insert(String::from_utf8_lossy(&response));
-                    let result = self
-                        .regexes
-                        .jackbox_urls
-                        .replace_all(text, |c: &Captures<'_>| {
+                    let text = String::from_utf8_lossy(&response);
+                    let unlocked = self.regexes.host_lock.replace_all(&text, "");
+                    let rewritten = self.regexes.jackbox_urls.replace_all(
+                        &unlocked,
+                        |c: &Captures<'_>| {
                             format!("{}/@{}", accessible_host, c.get_match().as_str())
-                        });
-                    match result {
-                        Cow::Borrowed(s) => Cow::Borrowed(s.as_bytes()),
-                        Cow::Owned(s) => Cow::Owned(s.into_bytes()),
-                    }
+                        },
+                    );
+                    Cow::Owned(rewritten.into_owned().into_bytes())
                 } else {
                     Cow::Owned(response.into())
                 };
