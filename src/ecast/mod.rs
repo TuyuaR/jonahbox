@@ -248,14 +248,17 @@ pub async fn rooms_get_handler(
 ) -> crate::error::Result<Json<JBResponse<JBRoom>>> {
     match state.config.ecast.op_mode {
         OpMode::Native => {
+            let code = code.to_ascii_uppercase();
             let room = state.room_map.get(&code);
 
             if let Some(room) = room {
+                tracing::info!(%code, "room found");
                 return Ok(Json(JBResponse {
                     ok: true,
                     body: JBResponseBody::Body(room.value().room_config.clone()),
                 }));
             } else {
+                tracing::info!(%code, "room not found");
                 return Err(eyre!("no such room")).with_status_code(StatusCode::NOT_FOUND);
             }
         }

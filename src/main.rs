@@ -493,6 +493,7 @@ async fn main() -> eyre::Result<()> {
         .route("/api/v2/rooms/{code}/play", get(ecast::play_handler))
         .route("/api/v2/audience/{code}/play", get(ecast::play_handler))
         .route("/api/v2/rooms", post(ecast::rooms_handler))
+        .route("/api/v2/rooms/{code}", get(ecast::rooms_get_handler))
         .route(
             "/@ecast.jackboxgames.com/api/v2/rooms/{code}",
             get(ecast::rooms_get_handler),
