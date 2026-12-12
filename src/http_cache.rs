@@ -99,6 +99,100 @@ impl JBHttpResponse {
     }
 }
 
+/// jackbox.ru looks the code up on official and Russian proxy hosts, and may
+/// remember one of them in the phone's localStorage. Those requests never
+/// reach this process, so the form says the room is missing and nothing is logged.
+/// The page script below sends `/api/v2/rooms` and the play socket to this host.
+fn css_string(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn pin_room_lookups<'a>(body: Cow<'a, str>, is_html: bool, host: &str) -> Cow<'a, str> {
+    if !is_html || body.contains("jb-local-rooms") {
+        return body;
+    }
+    let host_css = css_string(host);
+    let style = format!(
+        r#"<style id="jb-local-brand">.header .logo{{background:none!important;background-image:none!important;width:auto!important;height:auto!important;min-height:1.4rem;padding:0!important;text-indent:0!important;overflow:visible!important;font:700 1.35rem/1.2 sans-serif!important;color:#f5f7f7!important;display:flex!important;align-items:center!important}}.header .logo::before{{content:none!important;background:none!important}}.header .logo::after{{content:"{host_css}";font:700 1.35rem/1.2 sans-serif!important}}</style>"#
+    );
+    const SNIPPET: &str = r#"<script id="jb-local-rooms">
+(function () {
+  function localRoomUrl(url) {
+    var raw = String(url);
+    var ws = false;
+    if (raw.indexOf("wss:") === 0) { ws = true; raw = "https:" + raw.slice(4); }
+    else if (raw.indexOf("ws:") === 0) { ws = true; raw = "http:" + raw.slice(3); }
+    var parsed;
+    try { parsed = new URL(raw, location.href); } catch (e) { return url; }
+    var path = parsed.pathname;
+    if (path.indexOf("/@") === 0) {
+      var slash = path.indexOf("/", 2);
+      if (slash !== -1) path = path.slice(slash);
+    }
+    if (path.indexOf("/api/v2/rooms") !== 0 && path.indexOf("/api/v2/audience") !== 0) return url;
+    var next = location.origin + path + parsed.search;
+    if (ws) next = next.replace(/^https:/, "wss:").replace(/^http:/, "ws:");
+    return next;
+  }
+  var origFetch = window.fetch;
+  if (typeof origFetch === "function") {
+    window.fetch = function (input, init) {
+      if (typeof input === "string") input = localRoomUrl(input);
+      else if (input && typeof input.url === "string") input = new Request(localRoomUrl(input.url), input);
+      return origFetch.call(this, input, init);
+    };
+  }
+  var open = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function () {
+    var args = [].slice.call(arguments);
+    if (typeof args[1] === "string") args[1] = localRoomUrl(args[1]);
+    return open.apply(this, args);
+  };
+  var OrigWS = window.WebSocket;
+  function LocalWS(url, protocols) {
+    var next = localRoomUrl(url);
+    return protocols === undefined ? new OrigWS(next) : new OrigWS(next, protocols);
+  }
+  LocalWS.prototype = OrigWS.prototype;
+  LocalWS.CONNECTING = OrigWS.CONNECTING;
+  LocalWS.OPEN = OrigWS.OPEN;
+  LocalWS.CLOSING = OrigWS.CLOSING;
+  LocalWS.CLOSED = OrigWS.CLOSED;
+  window.WebSocket = LocalWS;
+  function showHost() { document.title = location.host; }
+  showHost();
+  document.addEventListener("DOMContentLoaded", showHost);
+})();
+</script>"#;
+    let snippet = format!("{style}{SNIPPET}");
+    let mut out = match body.find("<head>") {
+        Some(idx) => {
+            let insert_at = idx + "<head>".len();
+            let mut owned = String::with_capacity(body.len() + snippet.len());
+            owned.push_str(&body[..insert_at]);
+            owned.push_str(&snippet);
+            owned.push_str(&body[insert_at..]);
+            owned
+        }
+        None => format!("{snippet}{body}"),
+    };
+    if let Some(start) = out.find("<title>") {
+        if let Some(rel_end) = out[start..].find("</title>") {
+            let end = start + rel_end;
+            out.replace_range(start..end, &format!("<title>{host}"));
+        }
+    }
+    Cow::Owned(out)
+}
+
 impl HttpCache {
     #[instrument(skip(self, headers, uri))]
     pub async fn get_cached(
@@ -361,7 +455,13 @@ impl HttpCache {
                             format!("{}/@{}", accessible_host, c.get_match().as_str())
                         },
                     );
-                    Cow::Owned(rewritten.into_owned().into_bytes())
+                    let is_html = resp
+                        .headers()?
+                        .get(CONTENT_TYPE)
+                        .and_then(|c| c.to_str().ok())
+                        .is_some_and(|c| c.contains("text/html"));
+                    let pinned = pin_room_lookups(rewritten, is_html, accessible_host);
+                    Cow::Owned(pinned.into_owned().into_bytes())
                 } else {
                     Cow::Owned(response.into())
                 };
